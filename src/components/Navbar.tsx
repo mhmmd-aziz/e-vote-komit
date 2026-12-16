@@ -59,13 +59,15 @@ export function Navbar() {
             <Radio className="h-4 w-4 text-emerald-600" />
             <span>Hasil Live</span>
           </Link>
-          <Link
-            href="/admin"
-            className={navLinkClass(pathname.startsWith("/admin"))}
-          >
-            <ShieldCheck className="h-4 w-4" />
-            <span>Admin</span>
-          </Link>
+          {pathname.startsWith("/admin") ? (
+            <Link
+              href="/admin"
+              className={navLinkClass(pathname.startsWith("/admin"))}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>Admin</span>
+            </Link>
+          ) : null}
 
           <button
             type="button"

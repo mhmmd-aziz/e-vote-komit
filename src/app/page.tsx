@@ -3,6 +3,8 @@ import { Navbar } from "@/components/Navbar";
 import { VotingPortal } from "@/components/VotingPortal";
 import { getActiveElectionAndCandidates } from "@/lib/election-data";
 
+export const dynamic = "force-dynamic";
+
 async function VotingContent() {
   const { election, candidates } = await getActiveElectionAndCandidates();
   return (

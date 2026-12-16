@@ -25,7 +25,6 @@ function normalizeIp(ip: string): string {
 }
 
 function extractClientIp(req: Request): string {
-  // Prefer trusted edge proxy headers set by Cloudflare / Supabase gateway
   const candidates = [
     req.headers.get("cf-connecting-ip"),
     req.headers.get("x-real-ip"),
@@ -86,18 +85,30 @@ Deno.serve(async (req: Request) => {
         const { count, error } = await supabaseAdmin
           .from("admin_users")
           .select("user_id", { count: "exact", head: true });
-
         if (error) {
-          return jsonResponse(
-            { error: "Gagal memeriksa status admin." },
-            500
-          );
+          return jsonResponse({ error: "Gagal memeriksa status admin." }, 500);
         }
-
         return jsonResponse({
           needsSetup: (count ?? 0) === 0,
           serverConfigured: true,
         });
+      }
+
+      if (action === "admin_ips") {
+        const electionId = url.searchParams.get("electionId");
+        if (!electionId) {
+          return jsonResponse({ error: "electionId wajib diisi." }, 400);
+        }
+        const { data, error } = await supabaseAdmin
+          .from("ip_locks")
+          .select("*")
+          .eq("election_id", electionId)
+          .order("voted_at", { ascending: false });
+
+        if (error) {
+          return jsonResponse({ error: "Gagal memuat daftar IP." }, 500);
+        }
+        return jsonResponse({ locks: data ?? [] });
       }
 
       const electionId = url.searchParams.get("electionId");
@@ -129,13 +140,181 @@ Deno.serve(async (req: Request) => {
       const body = await req.json();
       const action = body?.action || "vote";
 
+      if (action === "admin_upload_url") {
+        const bucket = body?.bucket;
+        const path = body?.path;
+        if (
+          !["candidate-photos", "candidate-pdfs"].includes(bucket) ||
+          typeof path !== "string" ||
+          !path
+        ) {
+          return jsonResponse({ error: "Bucket atau path tidak valid." }, 400);
+        }
+
+        const { data, error } = await supabaseAdmin.storage
+          .from(bucket)
+          .createSignedUploadUrl(path);
+
+        if (error || !data) {
+          return jsonResponse(
+            { error: error?.message || "Gagal membuat URL unggah." },
+            500
+          );
+        }
+
+        const { data: pub } = supabaseAdmin.storage
+          .from(bucket)
+          .getPublicUrl(path);
+
+        return jsonResponse({
+          signedUrl: data.signedUrl,
+          token: data.token,
+          path: data.path,
+          publicUrl: pub.publicUrl,
+        });
+      }
+
+      if (action === "admin_save_candidate") {
+        const id = body?.id as string | undefined;
+        const payload = body?.payload;
+        if (!payload || !payload.election_id || !payload.name) {
+          return jsonResponse({ error: "Data kandidat tidak lengkap." }, 400);
+        }
+
+        if (id) {
+          const { data, error } = await supabaseAdmin
+            .from("candidates")
+            .update({ ...payload, updated_at: new Date().toISOString() })
+            .eq("id", id)
+            .select()
+            .single();
+          if (error) return jsonResponse({ error: error.message }, 400);
+          return jsonResponse({ candidate: data });
+        } else {
+          const { data, error } = await supabaseAdmin
+            .from("candidates")
+            .insert({ ...payload, updated_at: new Date().toISOString() })
+            .select()
+            .single();
+          if (error) return jsonResponse({ error: error.message }, 400);
+          return jsonResponse({ candidate: data });
+        }
+      }
+
+      if (action === "admin_delete_candidate") {
+        const candidateId = body?.candidateId;
+        if (!candidateId) {
+          return jsonResponse({ error: "candidateId wajib diisi." }, 400);
+        }
+
+        const { data: cand } = await supabaseAdmin
+          .from("candidates")
+          .select("photo_path, pdf_path")
+          .eq("id", candidateId)
+          .maybeSingle();
+
+        const { error } = await supabaseAdmin
+          .from("candidates")
+          .delete()
+          .eq("id", candidateId);
+
+        if (error) return jsonResponse({ error: error.message }, 400);
+
+        if (cand?.photo_path) {
+          await supabaseAdmin.storage
+            .from("candidate-photos")
+            .remove([cand.photo_path]);
+        }
+        if (cand?.pdf_path) {
+          await supabaseAdmin.storage
+            .from("candidate-pdfs")
+            .remove([cand.pdf_path]);
+        }
+
+        return jsonResponse({ success: true });
+      }
+
+      if (action === "admin_release_ip") {
+        const now = new Date().toISOString();
+        const releaseNote =
+          String(body?.releaseNote || "").trim() ||
+          "Dilepas oleh admin karena kesalahan/jaringan bersama";
+
+        if (body?.releaseAll && body?.electionId) {
+          const { error } = await supabaseAdmin
+            .from("ip_locks")
+            .update({
+              is_active: false,
+              status: "released",
+              released_at: now,
+              release_note: releaseNote,
+            })
+            .eq("election_id", body.electionId)
+            .eq("is_active", true);
+          if (error) return jsonResponse({ error: error.message }, 500);
+          return jsonResponse({ success: true });
+        }
+
+        if (!body?.lockId) {
+          return jsonResponse({ error: "lockId wajib diisi." }, 400);
+        }
+
+        const { error } = await supabaseAdmin
+          .from("ip_locks")
+          .update({
+            is_active: false,
+            status: "released",
+            released_at: now,
+            release_note: releaseNote,
+          })
+          .eq("id", body.lockId)
+          .eq("is_active", true);
+
+        if (error) return jsonResponse({ error: error.message }, 500);
+        return jsonResponse({ success: true });
+      }
+
+      if (action === "admin_save_settings") {
+        const electionId = body?.electionId;
+        const payload = body?.payload;
+        if (!electionId || !payload) {
+          return jsonResponse({ error: "Data pengaturan tidak lengkap." }, 400);
+        }
+
+        const { data, error } = await supabaseAdmin
+          .from("elections")
+          .update({ ...payload, updated_at: new Date().toISOString() })
+          .eq("id", electionId)
+          .select()
+          .single();
+
+        if (error) return jsonResponse({ error: error.message }, 400);
+        return jsonResponse({ election: data });
+      }
+
+      if (action === "admin_reset_election") {
+        const electionId = body?.electionId;
+        if (!electionId) {
+          return jsonResponse({ error: "electionId wajib diisi." }, 400);
+        }
+
+        const { error } = await supabaseAdmin.rpc("reset_election_data", {
+          p_election_id: electionId,
+        });
+        if (error) return jsonResponse({ error: error.message }, 500);
+        return jsonResponse({ success: true });
+      }
+
       if (action === "bootstrap") {
         const email = String(body?.email || "").trim().toLowerCase();
         const password = String(body?.password || "");
 
         if (!email || password.length < 8) {
           return jsonResponse(
-            { error: "Email valid dan password minimal 8 karakter wajib diisi." },
+            {
+              error:
+                "Email valid dan password minimal 8 karakter wajib diisi.",
+            },
             400
           );
         }
@@ -197,7 +376,7 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      // Vote action
+      // Default: Vote action
       const electionId = body?.electionId;
       const candidateId = body?.candidateId;
       if (!electionId || !candidateId) {

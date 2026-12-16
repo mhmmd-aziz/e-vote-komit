@@ -1,21 +1,16 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
-import { requireAdmin } from "@/lib/auth";
 import { getActiveElectionAndCandidates } from "@/lib/election-data";
 
-async function AdminContent() {
-  const admin = await requireAdmin();
-  if (!admin) {
-    redirect("/admin/login");
-  }
+export const dynamic = "force-dynamic";
 
+async function AdminContent() {
   const { election, candidates } = await getActiveElectionAndCandidates();
 
   return (
     <AdminDashboardClient
-      adminEmail={admin.email}
+      adminEmail="Mode Admin Langsung"
       initialElection={election}
       initialCandidates={candidates}
       serverConfigured={true}

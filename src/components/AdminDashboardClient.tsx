@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
@@ -13,7 +12,6 @@ import {
   ImagePlus,
   Loader2,
   Lock,
-  LogOut,
   Pencil,
   Plus,
   Radio,
@@ -31,6 +29,15 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  deleteAdminCandidate,
+  fetchAdminIpLocks,
+  releaseAdminIpLock,
+  resetAdminElection,
+  saveAdminCandidate,
+  saveAdminSettings,
+  uploadAdminAsset,
+} from "@/lib/vote-gateway";
 import type { Candidate, Election, ElectionStatus, IpLock } from "@/lib/types";
 
 interface AdminDashboardClientProps {
@@ -77,7 +84,6 @@ export function AdminDashboardClient({
   initialCandidates,
   serverConfigured,
 }: AdminDashboardClientProps) {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTab>("candidates");
   const [election, setElection] = useState<Election | null>(initialElection);
   const [candidates, setCandidates] = useState<Candidate[]>(initialCandidates);
@@ -139,14 +145,8 @@ export function AdminDashboardClient({
     if (!electionId) return;
     setIpsLoading(true);
     try {
-      const res = await fetch(
-        `/api/admin/ips?electionId=${encodeURIComponent(electionId)}`,
-        { cache: "no-store" }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setIpLocks(data.locks ?? []);
-      }
+      const locks = await fetchAdminIpLocks(electionId);
+      setIpLocks(locks);
     } catch {
       showToast("error", "Gagal memuat daftar IP pemilih.");
     } finally {
@@ -158,13 +158,10 @@ export function AdminDashboardClient({
   useEffect(() => {
     if (!electionId) return;
     let active = true;
-    fetch(`/api/admin/ips?electionId=${encodeURIComponent(electionId)}`, {
-      cache: "no-store",
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.locks) {
-          setIpLocks(data.locks);
+    fetchAdminIpLocks(electionId)
+      .then((locks) => {
+        if (active) {
+          setIpLocks(locks);
         }
       })
       .catch(() => {});
@@ -224,13 +221,6 @@ export function AdminDashboardClient({
     };
   }, [electionId]);
 
-  const handleLogout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/admin/login");
-    router.refresh();
-  };
-
   const handleCopyLiveLink = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/live`);
@@ -287,34 +277,23 @@ export function AdminDashboardClient({
 
     setUploadingPhoto(true);
     try {
-      const supabase = createClient();
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const filePath = `${election.id}/${crypto.randomUUID()}.${ext}`;
-
-      const { error: uploadErr } = await supabase.storage
-        .from("candidate-photos")
-        .upload(filePath, file, {
-          contentType: file.type,
-          upsert: false,
-        });
-
-      if (uploadErr) {
-        showToast("error", `Gagal unggah foto: ${uploadErr.message}`);
-        return;
-      }
-
-      const { data: urlData } = supabase.storage
-        .from("candidate-photos")
-        .getPublicUrl(filePath);
+      const { publicUrl, path } = await uploadAdminAsset(
+        "candidate-photos",
+        filePath,
+        file
+      );
 
       setForm((prev) => ({
         ...prev,
-        photo_url: urlData.publicUrl,
-        photo_path: filePath,
+        photo_url: publicUrl,
+        photo_path: path,
       }));
       showToast("success", "Foto profil kandidat berhasil diunggah.");
-    } catch {
-      showToast("error", "Terjadi kesalahan saat mengunggah foto.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal unggah foto.";
+      showToast("error", `Gagal unggah foto: ${msg}`);
     } finally {
       setUploadingPhoto(false);
     }
@@ -335,35 +314,24 @@ export function AdminDashboardClient({
 
     setUploadingPdf(true);
     try {
-      const supabase = createClient();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const filePath = `${election.id}/${crypto.randomUUID()}-${safeName}`;
-
-      const { error: uploadErr } = await supabase.storage
-        .from("candidate-pdfs")
-        .upload(filePath, file, {
-          contentType: "application/pdf",
-          upsert: false,
-        });
-
-      if (uploadErr) {
-        showToast("error", `Gagal unggah PDF: ${uploadErr.message}`);
-        return;
-      }
-
-      const { data: urlData } = supabase.storage
-        .from("candidate-pdfs")
-        .getPublicUrl(filePath);
+      const { publicUrl, path } = await uploadAdminAsset(
+        "candidate-pdfs",
+        filePath,
+        file
+      );
 
       setForm((prev) => ({
         ...prev,
-        pdf_url: urlData.publicUrl,
-        pdf_path: filePath,
+        pdf_url: publicUrl,
+        pdf_path: path,
         pdf_filename: file.name,
       }));
       showToast("success", "PDF Visi & Misi berhasil diunggah.");
-    } catch {
-      showToast("error", "Terjadi kesalahan saat mengunggah PDF.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal unggah PDF.";
+      showToast("error", `Gagal unggah PDF: ${msg}`);
     } finally {
       setUploadingPdf(false);
     }
@@ -375,7 +343,6 @@ export function AdminDashboardClient({
 
     setSavingCandidate(true);
     try {
-      const supabase = createClient();
       const payload = {
         election_id: election.id,
         candidate_number: Number(form.candidate_number),
@@ -389,52 +356,30 @@ export function AdminDashboardClient({
         pdf_url: form.pdf_url,
         pdf_path: form.pdf_path,
         pdf_filename: form.pdf_filename,
-        updated_at: new Date().toISOString(),
       };
 
+      const saved = await saveAdminCandidate(form.id, payload);
       if (form.id) {
-        const { data, error } = await supabase
-          .from("candidates")
-          .update(payload)
-          .eq("id", form.id)
-          .select()
-          .single();
-
-        if (error) {
-          showToast("error", `Gagal menyimpan perubahan: ${error.message}`);
-          return;
-        }
-        if (data) {
-          setCandidates((prev) =>
-            prev
-              .map((c) => (c.id === data.id ? (data as Candidate) : c))
-              .sort((a, b) => a.candidate_number - b.candidate_number)
-          );
-        }
+        setCandidates((prev) =>
+          prev
+            .map((c) => (c.id === saved.id ? saved : c))
+            .sort((a, b) => a.candidate_number - b.candidate_number)
+        );
         showToast("success", "Data kandidat berhasil diperbarui.");
       } else {
-        const { data, error } = await supabase
-          .from("candidates")
-          .insert(payload)
-          .select()
-          .single();
-
-        if (error) {
-          showToast("error", `Gagal menambah kandidat: ${error.message}`);
-          return;
-        }
-        if (data) {
-          setCandidates((prev) => {
-            if (prev.some((c) => c.id === data.id)) return prev;
-            return [...prev, data as Candidate].sort(
-              (a, b) => a.candidate_number - b.candidate_number
-            );
-          });
-        }
+        setCandidates((prev) => {
+          if (prev.some((c) => c.id === saved.id)) return prev;
+          return [...prev, saved].sort(
+            (a, b) => a.candidate_number - b.candidate_number
+          );
+        });
         showToast("success", "Kandidat baru berhasil ditambahkan.");
       }
 
       setFormOpen(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan kandidat.";
+      showToast("error", msg);
     } finally {
       setSavingCandidate(false);
     }
@@ -449,30 +394,14 @@ export function AdminDashboardClient({
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("candidates")
-      .delete()
-      .eq("id", candidate.id);
-
-    if (error) {
-      showToast("error", `Gagal menghapus kandidat: ${error.message}`);
-      return;
+    try {
+      await deleteAdminCandidate(candidate.id);
+      setCandidates((prev) => prev.filter((c) => c.id !== candidate.id));
+      showToast("success", "Kandidat berhasil dihapus.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal menghapus kandidat.";
+      showToast("error", msg);
     }
-
-    if (candidate.photo_path) {
-      await supabase.storage
-        .from("candidate-photos")
-        .remove([candidate.photo_path]);
-    }
-    if (candidate.pdf_path) {
-      await supabase.storage
-        .from("candidate-pdfs")
-        .remove([candidate.pdf_path]);
-    }
-
-    setCandidates((prev) => prev.filter((c) => c.id !== candidate.id));
-    showToast("success", "Kandidat berhasil dihapus.");
   };
 
   // IP Release Handlers
@@ -481,26 +410,18 @@ export function AdminDashboardClient({
     setReleasingId(releaseModalLock.id);
 
     try {
-      const res = await fetch("/api/admin/ips/release", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lockId: releaseModalLock.id,
-          releaseNote: releaseNoteDraft.trim() || undefined,
-        }),
+      await releaseAdminIpLock({
+        lockId: releaseModalLock.id,
+        releaseNote: releaseNoteDraft.trim() || undefined,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast("error", data.error || "Gagal melepas kunci IP.");
-      } else {
-        showToast(
-          "success",
-          `IP ${releaseModalLock.ip_address} berhasil dilepas.`
-        );
-        await fetchIpLocks();
-      }
-    } catch {
-      showToast("error", "Terjadi kesalahan jaringan.");
+      showToast(
+        "success",
+        `IP ${releaseModalLock.ip_address} berhasil dilepas.`
+      );
+      await fetchIpLocks();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal melepas kunci IP.";
+      showToast("error", msg);
     } finally {
       setReleasingId(null);
       setReleaseModalLock(null);
@@ -519,24 +440,16 @@ export function AdminDashboardClient({
     }
 
     try {
-      const res = await fetch("/api/admin/ips/release", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          releaseAll: true,
-          electionId: election.id,
-          releaseNote: "Pelepasan massal oleh admin",
-        }),
+      await releaseAdminIpLock({
+        releaseAll: true,
+        electionId: election.id,
+        releaseNote: "Pelepasan massal oleh admin",
       });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast("error", data.error || "Gagal melepas semua IP.");
-      } else {
-        showToast("success", "Semua kunci IP aktif berhasil dilepas.");
-        await fetchIpLocks();
-      }
-    } catch {
-      showToast("error", "Terjadi kesalahan jaringan.");
+      showToast("success", "Semua kunci IP aktif berhasil dilepas.");
+      await fetchIpLocks();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal melepas semua IP.";
+      showToast("error", msg);
     }
   };
 
@@ -547,28 +460,18 @@ export function AdminDashboardClient({
     setSavingSettings(true);
 
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("elections")
-        .update({
-          title: titleInput.trim(),
-          subtitle: subtitleInput.trim(),
-          status: statusInput,
-          show_live_results_publicly: showLiveInput,
-          require_ip_lock: requireIpInput,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", election.id)
-        .select()
-        .single();
-
-      if (error) {
-        showToast("error", `Gagal menyimpan pengaturan: ${error.message}`);
-        return;
-      }
-
-      if (data) setElection(data as Election);
+      const updated = await saveAdminSettings(election.id, {
+        title: titleInput.trim(),
+        subtitle: subtitleInput.trim(),
+        status: statusInput,
+        show_live_results_publicly: showLiveInput,
+        require_ip_lock: requireIpInput,
+      });
+      setElection(updated);
       showToast("success", "Pengaturan pemilihan berhasil diperbarui.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan pengaturan.";
+      showToast("error", msg);
     } finally {
       setSavingSettings(false);
     }
@@ -579,22 +482,14 @@ export function AdminDashboardClient({
     setResetting(true);
 
     try {
-      const res = await fetch("/api/admin/election/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ electionId: election.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast("error", data.error || "Gagal mereset pemilihan.");
-      } else {
-        setCandidates((prev) => prev.map((c) => ({ ...c, vote_count: 0 })));
-        setIpLocks([]);
-        setResetConfirmText("");
-        showToast("success", "Semua suara dan kunci IP berhasil direset.");
-      }
-    } catch {
-      showToast("error", "Terjadi kesalahan jaringan.");
+      await resetAdminElection(election.id);
+      setCandidates((prev) => prev.map((c) => ({ ...c, vote_count: 0 })));
+      setIpLocks([]);
+      setResetConfirmText("");
+      showToast("success", "Semua suara dan kunci IP berhasil direset.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gagal mereset pemilihan.";
+      showToast("error", msg);
     } finally {
       setResetting(false);
     }
@@ -685,14 +580,6 @@ export function AdminDashboardClient({
               <ExternalLink className="h-4 w-4" />
               Buka Live
             </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
-            >
-              <LogOut className="h-4 w-4" />
-              Keluar
-            </button>
           </div>
         </div>
 

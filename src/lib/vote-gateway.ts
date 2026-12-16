@@ -1,4 +1,5 @@
-import type { VoteStatusResponse } from "@/lib/types";
+import { createClient } from "@/lib/supabase/client";
+import type { Candidate, Election, IpLock, VoteStatusResponse } from "@/lib/types";
 
 function getEdgeGatewayUrl(): string {
   const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -102,7 +103,10 @@ export async function fetchBootstrapStatus(): Promise<{
 export async function submitAdminBootstrap(
   email: string,
   password: string
-): Promise<{ ok: boolean; data: { success?: boolean; error?: string; message?: string } }> {
+): Promise<{
+  ok: boolean;
+  data: { success?: boolean; error?: string; message?: string };
+}> {
   const res = await fetch("/api/admin/bootstrap", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -119,4 +123,123 @@ export async function submitAdminBootstrap(
     body: JSON.stringify({ action: "bootstrap", email, password }),
   });
   return { ok: edgeRes.ok, data: await edgeRes.json() };
+}
+
+/* Direct Admin Gateway helpers (via vote-gateway Edge Function) */
+
+export async function fetchAdminIpLocks(electionId: string): Promise<IpLock[]> {
+  const edgeRes = await fetch(
+    `${getEdgeGatewayUrl()}?action=admin_ips&electionId=${encodeURIComponent(electionId)}`,
+    { headers: getEdgeHeaders(), cache: "no-store" }
+  );
+  if (!edgeRes.ok) {
+    throw new Error("Gagal memuat daftar IP.");
+  }
+  const data = await edgeRes.json();
+  return (data.locks ?? []) as IpLock[];
+}
+
+export async function releaseAdminIpLock(params: {
+  lockId?: string;
+  electionId?: string;
+  releaseAll?: boolean;
+  releaseNote?: string;
+}): Promise<void> {
+  const res = await fetch(getEdgeGatewayUrl(), {
+    method: "POST",
+    headers: getEdgeHeaders(),
+    body: JSON.stringify({ action: "admin_release_ip", ...params }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Gagal melepaskan kunci IP.");
+  }
+}
+
+export async function uploadAdminAsset(
+  bucket: "candidate-photos" | "candidate-pdfs",
+  path: string,
+  file: File
+): Promise<{ publicUrl: string; path: string }> {
+  const res = await fetch(getEdgeGatewayUrl(), {
+    method: "POST",
+    headers: getEdgeHeaders(),
+    body: JSON.stringify({ action: "admin_upload_url", bucket, path }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.token) {
+    throw new Error(data?.error || "Gagal menyiapkan upload file.");
+  }
+
+  const supabase = createClient();
+  const { error: uploadErr } = await supabase.storage
+    .from(bucket)
+    .uploadToSignedUrl(data.path, data.token, file, {
+      contentType: file.type,
+    });
+
+  if (uploadErr) {
+    throw new Error(uploadErr.message);
+  }
+
+  return {
+    publicUrl: data.publicUrl,
+    path: data.path,
+  };
+}
+
+export async function saveAdminCandidate(
+  id: string | undefined,
+  payload: Record<string, unknown>
+): Promise<Candidate> {
+  const res = await fetch(getEdgeGatewayUrl(), {
+    method: "POST",
+    headers: getEdgeHeaders(),
+    body: JSON.stringify({ action: "admin_save_candidate", id, payload }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.candidate) {
+    throw new Error(data?.error || "Gagal menyimpan kandidat.");
+  }
+  return data.candidate as Candidate;
+}
+
+export async function deleteAdminCandidate(candidateId: string): Promise<void> {
+  const res = await fetch(getEdgeGatewayUrl(), {
+    method: "POST",
+    headers: getEdgeHeaders(),
+    body: JSON.stringify({ action: "admin_delete_candidate", candidateId }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || "Gagal menghapus kandidat.");
+  }
+}
+
+export async function saveAdminSettings(
+  electionId: string,
+  payload: Record<string, unknown>
+): Promise<Election> {
+  const res = await fetch(getEdgeGatewayUrl(), {
+    method: "POST",
+    headers: getEdgeHeaders(),
+    body: JSON.stringify({ action: "admin_save_settings", electionId, payload }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.election) {
+    throw new Error(data?.error || "Gagal menyimpan pengaturan.");
+  }
+  return data.election as Election;
+}
+
+export async function resetAdminElection(electionId: string): Promise<void> {
+  const res = await fetch(getEdgeGatewayUrl(), {
+    method: "POST",
+    headers: getEdgeHeaders(),
+    body: JSON.stringify({ action: "admin_reset_election", electionId }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || "Gagal mereset data pemilihan.");
+  }
 }
