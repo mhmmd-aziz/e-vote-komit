@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchBootstrapStatus, submitAdminBootstrap } from "@/lib/vote-gateway";
 import { Navbar } from "@/components/Navbar";
 
 export default function AdminSetupPage() {
@@ -28,8 +29,7 @@ export default function AdminSetupPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/bootstrap")
-      .then((res) => res.json())
+    fetchBootstrapStatus()
       .then((data) => {
         if (!active) return;
         setNeedsSetup(Boolean(data.needsSetup));
@@ -59,14 +59,9 @@ export default function AdminSetupPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/admin/bootstrap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-      const data = await res.json();
+      const { ok, data } = await submitAdminBootstrap(email.trim(), password);
 
-      if (!res.ok) {
+      if (!ok) {
         setError(data.error || "Gagal membuat akun admin.");
         setSubmitting(false);
         return;

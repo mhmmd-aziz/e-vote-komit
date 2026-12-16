@@ -18,6 +18,10 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  fetchVoteStatus as fetchGatewayVoteStatus,
+  submitAnonymousVote,
+} from "@/lib/vote-gateway";
 import type { Candidate, Election, VoteStatusResponse } from "@/lib/types";
 import { CandidateModal } from "@/components/CandidateModal";
 
@@ -50,12 +54,8 @@ export function VotingPortal({
   const fetchVoteStatus = useCallback(async (electionId: string) => {
     setStatusLoading(true);
     try {
-      const res = await fetch(
-        `/api/vote/status?electionId=${encodeURIComponent(electionId)}`,
-        { cache: "no-store" }
-      );
-      if (res.ok) {
-        const data: VoteStatusResponse = await res.json();
+      const data = await fetchGatewayVoteStatus(electionId);
+      if (data) {
         setVoteStatus(data);
       }
     } catch {
@@ -73,11 +73,8 @@ export function VotingPortal({
     }
 
     let active = true;
-    fetch(`/api/vote/status?electionId=${encodeURIComponent(electionId)}`, {
-      cache: "no-store",
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: VoteStatusResponse | null) => {
+    fetchGatewayVoteStatus(electionId)
+      .then((data) => {
         if (active && data) {
           setVoteStatus(data);
         }
@@ -146,17 +143,12 @@ export function VotingPortal({
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/vote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          electionId: election.id,
-          candidateId: confirmCandidate.id,
-        }),
-      });
-      const data = await res.json();
+      const { ok, data } = await submitAnonymousVote(
+        election.id,
+        confirmCandidate.id
+      );
 
-      if (!res.ok) {
+      if (!ok) {
         setFeedback({
           type: "error",
           message: data.error || "Gagal menyimpan pilihan Anda.",

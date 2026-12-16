@@ -1,12 +1,13 @@
 import type { NextRequest } from "next/server";
 
 /**
- * Extracts the client IP address reliably behind Vercel / reverse proxies.
+ * Extracts the client IP address reliably behind Netlify, Vercel, or reverse proxies.
  */
 export function getClientIp(request: Request | NextRequest): string {
   const headers = request.headers;
 
   const candidates = [
+    headers.get("x-nf-client-connection-ip"),
     headers.get("x-vercel-forwarded-for"),
     headers.get("cf-connecting-ip"),
     headers.get("x-real-ip"),
@@ -15,7 +16,6 @@ export function getClientIp(request: Request | NextRequest): string {
 
   for (const raw of candidates) {
     if (!raw) continue;
-    // x-forwarded-for can contain a comma-separated list; leftmost is original client
     const first = raw.split(",")[0]?.trim();
     if (first) {
       return normalizeIp(first);

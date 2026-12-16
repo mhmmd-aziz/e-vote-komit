@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchBootstrapStatus } from "@/lib/vote-gateway";
 import { Navbar } from "@/components/Navbar";
 
 export default function AdminLoginPage() {
@@ -27,8 +28,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/bootstrap")
-      .then((res) => res.json())
+    fetchBootstrapStatus()
       .then((data) => {
         if (!active) return;
         setNeedsSetup(Boolean(data.needsSetup));

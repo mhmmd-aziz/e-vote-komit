@@ -4,7 +4,6 @@ import { Navbar } from "@/components/Navbar";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 import { requireAdmin } from "@/lib/auth";
 import { getActiveElectionAndCandidates } from "@/lib/election-data";
-import { hasAdminSecretKey } from "@/lib/supabase/admin";
 
 async function AdminContent() {
   const admin = await requireAdmin();
@@ -19,7 +18,7 @@ async function AdminContent() {
       adminEmail={admin.email}
       initialElection={election}
       initialCandidates={candidates}
-      serverConfigured={hasAdminSecretKey()}
+      serverConfigured={true}
     />
   );
 }
