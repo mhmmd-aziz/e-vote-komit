@@ -1,17 +1,13 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import Link from "next/link";
 import {
   Award,
-  Check,
   EyeOff,
   Radio,
   RefreshCw,
-  Share2,
   Users,
   Vote,
-  ArrowLeft,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Candidate, Election } from "@/lib/types";
@@ -42,7 +38,6 @@ export function LiveResultsClient({
   const [lastUpdated, setLastUpdated] = useState<string>(() =>
     new Date().toLocaleTimeString("id-ID")
   );
-  const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const syncNow = useCallback(async () => {
@@ -155,16 +150,6 @@ export function LiveResultsClient({
 
   const topVoteCount = sortedByVotes[0]?.vote_count ?? 0;
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Ignore
-    }
-  };
-
   if (!election) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
@@ -173,13 +158,9 @@ export function LiveResultsClient({
           <h1 className="mt-4 text-xl font-bold text-slate-900">
             Pemilihan Belum Tersedia
           </h1>
-          <Link
-            href="/"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Kembali ke Beranda
-          </Link>
+          <p className="mt-2 text-sm text-slate-500">
+            Hasil quick count akan muncul di sini setelah pemilihan dimulai.
+          </p>
         </div>
       </div>
     );
@@ -211,30 +192,12 @@ export function LiveResultsClient({
             </div>
 
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Hasil Perolehan Suara Real-Time
+              Quick Count Real-Time
             </h1>
             <p className="mt-1 text-sm text-slate-600">{election.title}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4" />
-                  Link Publik Tersalin!
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-4 w-4" />
-                  Salin Link Publik
-                </>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={syncNow}
@@ -246,14 +209,6 @@ export function LiveResultsClient({
               />
               Refresh
             </button>
-
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              <Vote className="h-4 w-4" />
-              Ke Bilik Suara
-            </Link>
           </div>
         </div>
 

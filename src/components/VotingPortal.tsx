@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
 import {
   CheckCircle2,
   Lock,
-  Radio,
   ShieldAlert,
   ShieldCheck,
   User,
   Vote,
   AlertTriangle,
   Loader2,
-  ArrowRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -194,15 +191,9 @@ export function VotingPortal({
             Belum Ada Pemilihan Aktif
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Silakan masuk ke panel Admin untuk menyiapkan pemilihan dan kandidat.
+            Pemilihan belum dibuka oleh panitia. Silakan tunggu hingga admin
+            menyiapkan pemilihan.
           </p>
-          <Link
-            href="/admin"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-          >
-            Buka Panel Admin
-            <ArrowRight className="h-4 w-4" />
-          </Link>
         </div>
       </div>
     );
@@ -263,23 +254,14 @@ export function VotingPortal({
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">
-            <Link
-              href="/live"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
-            >
-              <Radio className="h-4 w-4 text-emerald-400" />
-              Lihat Hasil Real-Time
-            </Link>
-            {voteStatus?.ipMasked ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-center text-xs text-slate-600">
-                IP Terdeteksi:{" "}
-                <span className="font-mono font-semibold text-slate-900">
-                  {voteStatus.ipMasked}
-                </span>
-              </div>
-            ) : null}
-          </div>
+          {voteStatus?.ipMasked ? (
+            <div className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-center text-xs text-slate-600">
+              IP Terdeteksi:{" "}
+              <span className="font-mono font-semibold text-slate-900">
+                {voteStatus.ipMasked}
+              </span>
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -323,42 +305,24 @@ export function VotingPortal({
           )}
           <div className="flex-1">
             <p className="font-semibold">{feedback.message}</p>
-            {feedback.type === "success" ? (
-              <Link
-                href="/live"
-                className="mt-2 inline-flex items-center gap-1.5 font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800"
-              >
-                Pantau hasil perolehan suara secara real-time
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : null}
           </div>
         </div>
       ) : null}
 
       {/* Already Voted Banner */}
       {isAlreadyLocked && !feedback?.message ? (
-        <div className="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-sm text-indigo-950 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-            <div>
-              <p className="font-semibold">
-                IP Anda ({voteStatus?.ipMasked}) sudah menggunakan hak pilih.
-              </p>
-              <p className="mt-0.5 text-indigo-800">
-                Suara disimpan secara anonim dan tidak terhubung ke identitas
-                Anda. Jika terjadi kesalahan atau menggunakan Wi-Fi bersama,
-                hubungi Admin untuk melepas kunci IP.
-              </p>
-            </div>
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-sm text-indigo-950">
+          <Lock className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+          <div>
+            <p className="font-semibold">
+              IP Anda ({voteStatus?.ipMasked}) sudah menggunakan hak pilih.
+            </p>
+            <p className="mt-0.5 text-indigo-800">
+              Suara disimpan secara anonim dan tidak terhubung ke identitas
+              Anda. Jika terjadi kesalahan atau menggunakan Wi-Fi bersama,
+              hubungi Admin untuk melepas kunci IP.
+            </p>
           </div>
-          <Link
-            href="/live"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
-          >
-            <Radio className="h-3.5 w-3.5" />
-            Lihat Hasil Live
-          </Link>
         </div>
       ) : null}
 

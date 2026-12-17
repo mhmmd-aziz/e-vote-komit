@@ -102,6 +102,7 @@ export function AdminDashboardClient({
 
   // Copy link feedback
   const [copiedLive, setCopiedLive] = useState(false);
+  const [copiedVote, setCopiedVote] = useState(false);
 
   const showToast = useCallback(
     (type: "success" | "error", message: string) => {
@@ -194,6 +195,16 @@ export function AdminDashboardClient({
       supabase.removeChannel(channel);
     };
   }, [electionId]);
+
+  const handleCopyVoteLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/`);
+      setCopiedVote(true);
+      setTimeout(() => setCopiedVote(false), 2000);
+    } catch {
+      // Ignore
+    }
+  };
 
   const handleCopyLiveLink = async () => {
     try {
@@ -438,18 +449,35 @@ export function AdminDashboardClient({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={handleCopyVoteLink}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+            >
+              {copiedVote ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  Link Pemilih Disalin
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-4 w-4" />
+                  Salin Link Pemilih (/)
+                </>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={handleCopyLiveLink}
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
             >
               {copiedLive ? (
                 <>
                   <Check className="h-4 w-4" />
-                  Link /live Disalin
+                  Link Quick Count Disalin
                 </>
               ) : (
                 <>
                   <Share2 className="h-4 w-4" />
-                  Salin Link Publik (/live)
+                  Salin Link Quick Count (/live)
                 </>
               )}
             </button>
@@ -459,7 +487,7 @@ export function AdminDashboardClient({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               <ExternalLink className="h-4 w-4" />
-              Buka Live
+              Buka Quick Count
             </Link>
           </div>
         </div>
