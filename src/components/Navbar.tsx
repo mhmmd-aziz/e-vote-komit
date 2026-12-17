@@ -37,18 +37,16 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200/80 shadow-xs">
-            <Image
-              src="/images/logo.png"
-              alt="Logo E-Vote Komit"
-              width={36}
-              height={36}
-              className="h-full w-full object-contain p-0.5"
-              priority
-            />
-          </div>
-          <div>
+        <Link href="/" className="flex items-center gap-3">
+          <Image
+            src="/images/logo.png"
+            alt="Logo E-Vote Komit"
+            width={270}
+            height={80}
+            className="h-10 w-auto shrink-0 object-contain sm:h-12"
+            priority
+          />
+          <div className="border-l border-slate-200 pl-3">
             <span className="block text-sm font-bold tracking-tight text-slate-900 sm:text-base">
               E-Vote Komit
             </span>
