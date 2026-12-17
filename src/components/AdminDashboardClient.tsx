@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   ExternalLink,
-  FileText,
-  ImagePlus,
   Loader2,
   Lock,
   Pencil,
@@ -23,8 +20,6 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
-  Upload,
-  User,
   Users,
   X,
 } from "lucide-react";
@@ -36,7 +31,6 @@ import {
   resetAdminElection,
   saveAdminCandidate,
   saveAdminSettings,
-  uploadAdminAsset,
 } from "@/lib/vote-gateway";
 import type { Candidate, Election, ElectionStatus, IpLock } from "@/lib/types";
 
@@ -53,29 +47,11 @@ interface CandidateFormState {
   id?: string;
   candidate_number: number;
   name: string;
-  tagline: string;
-  vision: string;
-  mission: string;
-  program_unggulan: string;
-  photo_url: string | null;
-  photo_path: string | null;
-  pdf_url: string | null;
-  pdf_path: string | null;
-  pdf_filename: string | null;
 }
 
 const EMPTY_FORM: CandidateFormState = {
   candidate_number: 1,
   name: "",
-  tagline: "",
-  vision: "",
-  mission: "",
-  program_unggulan: "",
-  photo_url: null,
-  photo_path: null,
-  pdf_url: null,
-  pdf_path: null,
-  pdf_filename: null,
 };
 
 export function AdminDashboardClient({
@@ -96,8 +72,6 @@ export function AdminDashboardClient({
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<CandidateFormState>(EMPTY_FORM);
   const [savingCandidate, setSavingCandidate] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
 
   // IP Locks state
   const [ipLocks, setIpLocks] = useState<IpLock[]>([]);
@@ -249,92 +223,8 @@ export function AdminDashboardClient({
       id: candidate.id,
       candidate_number: candidate.candidate_number,
       name: candidate.name,
-      tagline: candidate.tagline,
-      vision: candidate.vision,
-      mission: candidate.mission,
-      program_unggulan: candidate.program_unggulan,
-      photo_url: candidate.photo_url,
-      photo_path: candidate.photo_path,
-      pdf_url: candidate.pdf_url,
-      pdf_path: candidate.pdf_path,
-      pdf_filename: candidate.pdf_filename,
     });
     setFormOpen(true);
-  };
-
-  const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !election) return;
-
-    if (!file.type.startsWith("image/")) {
-      showToast("error", "File foto harus berupa gambar (JPG, PNG, WEBP).");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast("error", "Ukuran foto maksimal 5 MB.");
-      return;
-    }
-
-    setUploadingPhoto(true);
-    try {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const filePath = `${election.id}/${crypto.randomUUID()}.${ext}`;
-      const { publicUrl, path } = await uploadAdminAsset(
-        "candidate-photos",
-        filePath,
-        file
-      );
-
-      setForm((prev) => ({
-        ...prev,
-        photo_url: publicUrl,
-        photo_path: path,
-      }));
-      showToast("success", "Foto profil kandidat berhasil diunggah.");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal unggah foto.";
-      showToast("error", `Gagal unggah foto: ${msg}`);
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
-
-  const handleUploadPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !election) return;
-
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      showToast("error", "File visi misi harus berformat PDF.");
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      showToast("error", "Ukuran PDF maksimal 15 MB.");
-      return;
-    }
-
-    setUploadingPdf(true);
-    try {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const filePath = `${election.id}/${crypto.randomUUID()}-${safeName}`;
-      const { publicUrl, path } = await uploadAdminAsset(
-        "candidate-pdfs",
-        filePath,
-        file
-      );
-
-      setForm((prev) => ({
-        ...prev,
-        pdf_url: publicUrl,
-        pdf_path: path,
-        pdf_filename: file.name,
-      }));
-      showToast("success", "PDF Visi & Misi berhasil diunggah.");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal unggah PDF.";
-      showToast("error", `Gagal unggah PDF: ${msg}`);
-    } finally {
-      setUploadingPdf(false);
-    }
   };
 
   const handleSaveCandidate = async (e: React.FormEvent) => {
@@ -347,15 +237,6 @@ export function AdminDashboardClient({
         election_id: election.id,
         candidate_number: Number(form.candidate_number),
         name: form.name.trim(),
-        tagline: form.tagline.trim(),
-        vision: form.vision.trim(),
-        mission: form.mission.trim(),
-        program_unggulan: form.program_unggulan.trim(),
-        photo_url: form.photo_url,
-        photo_path: form.photo_path,
-        pdf_url: form.pdf_url,
-        pdf_path: form.pdf_path,
-        pdf_filename: form.pdf_filename,
       };
 
       const saved = await saveAdminCandidate(form.id, payload);
@@ -645,7 +526,7 @@ export function AdminDashboardClient({
             }`}
           >
             <Users className="h-4 w-4" />
-            Kandidat &amp; Visi Misi
+            Daftar Kandidat
           </button>
           <button
             type="button"
@@ -692,11 +573,11 @@ export function AdminDashboardClient({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Kelola Kandidat, Foto Profil &amp; PDF Visi Misi
+                Kelola Kandidat
               </h2>
               <p className="text-xs text-slate-500">
-                Tambahkan kandidat, unggah foto profil, isi form visi misi, dan
-                lampirkan dokumen PDF.
+                Tambahkan atau ubah nomor urut dan nama kandidat yang tampil di
+                bilik suara.
               </p>
             </div>
             <button
@@ -725,71 +606,24 @@ export function AdminDashboardClient({
               {candidates.map((candidate) => (
                 <div
                   key={candidate.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                  className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
                 >
-                  <div className="flex items-start gap-4">
-                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200">
-                      {candidate.photo_url ? (
-                        <Image
-                          src={candidate.photo_url}
-                          alt={candidate.name}
-                          fill
-                          className="object-cover"
-                          sizes="80px"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-400">
-                          <User className="h-8 w-8" />
-                        </div>
-                      )}
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-base font-extrabold text-white shadow-xs">
+                      {String(candidate.candidate_number).padStart(2, "0")}
                     </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-lg bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700">
-                          No. {String(candidate.candidate_number).padStart(2, "0")}
-                        </span>
-                        <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                          {candidate.vote_count} suara
-                        </span>
-                      </div>
-                      <h3 className="mt-1.5 truncate text-base font-bold text-slate-900">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-bold text-slate-900">
                         {candidate.name}
                       </h3>
-                      {candidate.tagline ? (
-                        <p className="truncate text-xs text-slate-500">
-                          {candidate.tagline}
-                        </p>
-                      ) : null}
-
-                      <div className="mt-2.5 flex flex-wrap gap-2">
-                        {candidate.pdf_url ? (
-                          <a
-                            href={candidate.pdf_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                            {candidate.pdf_filename || "PDF Visi Misi"}
-                          </a>
-                        ) : (
-                          <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">
-                            Tanpa PDF
-                          </span>
-                        )}
-                      </div>
+                      <p className="mt-0.5 text-xs font-medium text-slate-500">
+                        No. Urut {candidate.candidate_number} •{" "}
+                        {candidate.vote_count} suara
+                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-                    <p className="font-semibold text-slate-700">Visi:</p>
-                    <p className="mt-0.5 line-clamp-2">
-                      {candidate.vision || "-"}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openEditCandidate(candidate)}
@@ -1188,9 +1022,9 @@ export function AdminDashboardClient({
               Reset Pemilihan
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-rose-800">
-              Menghapus seluruh suara masuk dan seluruh daftar kunci IP.
-              Kandidat, foto, dan PDF visi misi tetap dipertahankan. Gunakan
-              fitur ini setelah uji coba sebelum pemilihan resmi dimulai.
+              Menghapus seluruh suara masuk dan seluruh daftar kunci IP. Daftar
+              kandidat tetap dipertahankan. Gunakan fitur ini setelah uji coba
+              sebelum pemilihan resmi dimulai.
             </p>
 
             <div className="mt-4">
@@ -1232,7 +1066,7 @@ export function AdminDashboardClient({
           onClick={() => !savingCandidate && setFormOpen(false)}
         >
           <div
-            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200"
+            className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-6 py-4">
@@ -1250,235 +1084,39 @@ export function AdminDashboardClient({
 
             <form
               onSubmit={handleSaveCandidate}
-              className="flex-1 space-y-5 overflow-y-auto px-6 py-5"
+              className="space-y-4 px-6 py-5"
             >
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Nomor Urut *
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={form.candidate_number}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        candidate_number: Number(e.target.value),
-                      }))
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Nama Kandidat / Pasangan *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, name: e.target.value }))
-                    }
-                    placeholder="Contoh: Budi Santoso & Siti Aminah"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  Tagline / Jabatan Singkat
+                  Nomor Urut *
                 </label>
                 <input
-                  type="text"
-                  value={form.tagline}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, tagline: e.target.value }))
-                  }
-                  placeholder="Contoh: Inovatif, Transparan, Melayani"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
-                />
-              </div>
-
-              {/* Upload Foto & PDF */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* Foto Profil */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Foto Profil Kandidat
-                  </p>
-                  <div className="mt-3 flex items-center gap-3">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
-                      {form.photo_url ? (
-                        <Image
-                          src={form.photo_url}
-                          alt="Preview foto"
-                          fill
-                          className="object-cover"
-                          sizes="64px"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-300">
-                          <ImagePlus className="h-6 w-6" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-100">
-                        {uploadingPhoto ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Mengunggah...
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="h-3.5 w-3.5" />
-                            Pilih Foto
-                          </>
-                        )}
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp,image/gif"
-                          onChange={handleUploadPhoto}
-                          disabled={uploadingPhoto}
-                          className="hidden"
-                        />
-                      </label>
-                      {form.photo_url ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              photo_url: null,
-                              photo_path: null,
-                            }))
-                          }
-                          className="mt-1.5 block text-[11px] font-medium text-rose-600 hover:underline"
-                        >
-                          Hapus Foto
-                        </button>
-                      ) : (
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          JPG/PNG/WEBP maks 5 MB
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Upload PDF Visi Misi */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Upload PDF Visi &amp; Misi
-                  </p>
-                  <div className="mt-3">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50">
-                      {uploadingPdf ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Mengunggah PDF...
-                        </>
-                      ) : (
-                        <>
-                          <FileText className="h-3.5 w-3.5" />
-                          Pilih File PDF
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="application/pdf,.pdf"
-                        onChange={handleUploadPdf}
-                        disabled={uploadingPdf}
-                        className="hidden"
-                      />
-                    </label>
-                    {form.pdf_url ? (
-                      <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                        <a
-                          href={form.pdf_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="truncate font-semibold text-indigo-600 underline"
-                        >
-                          {form.pdf_filename || "Lihat PDF"}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              pdf_url: null,
-                              pdf_path: null,
-                              pdf_filename: null,
-                            }))
-                          }
-                          className="shrink-0 font-medium text-rose-600 hover:underline"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="mt-1.5 text-[11px] text-slate-500">
-                        Format .PDF maks 15 MB
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Form Visi, Misi, Program */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  Form Visi *
-                </label>
-                <textarea
-                  rows={3}
+                  type="number"
+                  min={1}
                   required
-                  value={form.vision}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, vision: e.target.value }))
-                  }
-                  placeholder="Tuliskan visi utama kandidat..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  Form Misi * (pisahkan tiap poin dengan baris baru)
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={form.mission}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, mission: e.target.value }))
-                  }
-                  placeholder={
-                    "1. Meningkatkan transparansi organisasi\n2. Membangun kolaborasi antar divisi\n3. Mempercepat digitalisasi layanan"
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  Program Kerja Unggulan (Opsional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={form.program_unggulan}
+                  value={form.candidate_number}
                   onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
-                      program_unggulan: e.target.value,
+                      candidate_number: Number(e.target.value),
                     }))
                   }
-                  placeholder="Tuliskan program kerja unggulan kandidat..."
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Nama Kandidat *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                  placeholder="Contoh: Budi Santoso"
                   className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
                 />
               </div>
@@ -1494,7 +1132,7 @@ export function AdminDashboardClient({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingCandidate || uploadingPhoto || uploadingPdf}
+                  disabled={savingCandidate}
                   className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
                 >
                   {savingCandidate ? (

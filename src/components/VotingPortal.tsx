@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   CheckCircle2,
-  Eye,
-  FileText,
   Lock,
   Radio,
   ShieldAlert,
@@ -23,7 +20,6 @@ import {
   submitAnonymousVote,
 } from "@/lib/vote-gateway";
 import type { Candidate, Election, VoteStatusResponse } from "@/lib/types";
-import { CandidateModal } from "@/components/CandidateModal";
 
 interface VotingPortalProps {
   initialElection: Election | null;
@@ -41,7 +37,6 @@ export function VotingPortal({
     Boolean(initialElection?.id)
   );
 
-  const [detailCandidate, setDetailCandidate] = useState<Candidate | null>(null);
   const [confirmCandidate, setConfirmCandidate] = useState<Candidate | null>(
     null
   );
@@ -375,8 +370,7 @@ export function VotingPortal({
               Daftar Kandidat ({candidates.length})
             </h2>
             <p className="text-sm text-slate-500">
-              Pelajari visi, misi, dan dokumen PDF setiap kandidat sebelum
-              memilih.
+              Pilih kandidat sesuai nomor urut dan nama di bawah ini.
             </p>
           </div>
           <button
@@ -396,135 +390,63 @@ export function VotingPortal({
             </p>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {candidates.map((candidate) => (
               <article
                 key={candidate.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition hover:border-indigo-200 hover:shadow-md"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-indigo-200 hover:shadow-md"
               >
-                {/* Photo */}
-                <div className="relative aspect-[4/3] w-full bg-slate-100">
-                  {candidate.photo_url ? (
-                    <Image
-                      src={candidate.photo_url}
-                      alt={candidate.name}
-                      fill
-                      className="object-cover"
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
-                      <User className="h-16 w-16" />
-                      <span className="mt-1 text-xs font-medium">
-                        Foto belum diunggah
-                      </span>
-                    </div>
-                  )}
-                  <div className="absolute left-3 top-3 rounded-xl bg-slate-900/85 px-3 py-1 text-xs font-bold text-white backdrop-blur-xs">
-                    No. {String(candidate.candidate_number).padStart(2, "0")}
+                <div className="flex items-center gap-4">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-2xl font-extrabold text-white shadow-sm">
+                    {String(candidate.candidate_number).padStart(2, "0")}
                   </div>
-                  {candidate.pdf_url ? (
-                    <a
-                      href={candidate.pdf_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-xl bg-white/95 px-2.5 py-1 text-xs font-semibold text-rose-700 shadow-xs backdrop-blur-xs transition hover:bg-white"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      PDF
-                    </a>
-                  ) : null}
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                      Kandidat No. {candidate.candidate_number}
+                    </span>
+                    <h3 className="mt-0.5 text-lg font-bold leading-snug text-slate-900">
+                      {candidate.name}
+                    </h3>
+                  </div>
                 </div>
 
-                {/* Content */}
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="text-lg font-bold text-slate-900">
-                    {candidate.name}
-                  </h3>
-                  {candidate.tagline ? (
-                    <p className="mt-0.5 text-xs font-medium text-indigo-600">
-                      {candidate.tagline}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-4 flex-1 space-y-2 rounded-xl bg-slate-50 p-3.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Ringkasan Visi
-                    </p>
-                    <p className="line-clamp-3 text-sm leading-relaxed text-slate-700">
-                      {candidate.vision || "Visi belum diisi."}
-                    </p>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="mt-5 flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDetailCandidate(candidate)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Visi &amp; Misi
-                      </button>
-                      {candidate.pdf_url ? (
-                        <a
-                          href={candidate.pdf_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
-                        >
-                          <FileText className="h-3.5 w-3.5" />
-                          PDF
-                        </a>
-                      ) : null}
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={!canVote}
-                      onClick={() => setConfirmCandidate(candidate)}
-                      className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                        canVote
-                          ? "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
-                          : "cursor-not-allowed bg-slate-100 text-slate-400"
-                      }`}
-                    >
-                      {statusLoading ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Memeriksa Status...
-                        </>
-                      ) : isAlreadyLocked ? (
-                        <>
-                          <Lock className="h-4 w-4" />
-                          Sudah Memilih
-                        </>
-                      ) : !isElectionOpen ? (
-                        "Pemilihan Belum Dibuka / Ditutup"
-                      ) : (
-                        <>
-                          <Vote className="h-4 w-4" />
-                          Pilih Kandidat No.{" "}
-                          {String(candidate.candidate_number).padStart(2, "0")}
-                        </>
-                      )}
-                    </button>
-                  </div>
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    disabled={!canVote}
+                    onClick={() => setConfirmCandidate(candidate)}
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                      canVote
+                        ? "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
+                        : "cursor-not-allowed bg-slate-100 text-slate-400"
+                    }`}
+                  >
+                    {statusLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Memeriksa Status...
+                      </>
+                    ) : isAlreadyLocked ? (
+                      <>
+                        <Lock className="h-4 w-4" />
+                        Sudah Memilih
+                      </>
+                    ) : !isElectionOpen ? (
+                      "Pemilihan Belum Dibuka / Ditutup"
+                    ) : (
+                      <>
+                        <Vote className="h-4 w-4" />
+                        Pilih No.{" "}
+                        {String(candidate.candidate_number).padStart(2, "0")}
+                      </>
+                    )}
+                  </button>
                 </div>
               </article>
             ))}
           </div>
         )}
       </section>
-
-      {/* Candidate Detail Modal */}
-      <CandidateModal
-        candidate={detailCandidate}
-        onClose={() => setDetailCandidate(null)}
-        onVoteClick={(cand) => setConfirmCandidate(cand)}
-        canVote={canVote}
-      />
 
       {/* Vote Confirmation Modal */}
       {confirmCandidate ? (
