@@ -16,6 +16,11 @@ export const metadata: Metadata = {
   title: "E-Vote Komit — Sistem Voting Anonim & Real-Time",
   description:
     "Platform pemilihan umum elektronik yang aman, anonim, berbasis pembatasan IP, dengan hasil perhitungan suara real-time.",
+  icons: {
+    icon: "/images/logo.png",
+    shortcut: "/images/logo.png",
+    apple: "/images/logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
